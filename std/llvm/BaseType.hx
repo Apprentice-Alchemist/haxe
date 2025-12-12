@@ -12,3 +12,4 @@ package llvm;
 }
 
 @:keep abstract class BaseEnum extends BaseType {}
+@:keep abstract class BaseStruct extends BaseType {}
