@@ -586,6 +586,11 @@ enum ExprDef {
 		An `expr is Type` expression.
 	**/
 	EIs(e:Expr, t:ComplexType);
+
+	/**
+		An `f.<Int, String>` expression used to apply type params during calls (eg `f.<Int, String>(x)`).
+	**/
+	EApplyTypeParams(e: Expr, params: Array<TypeParam>);
 }
 
 enum DisplayKind {

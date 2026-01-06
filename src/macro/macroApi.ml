@@ -695,6 +695,8 @@ and encode_expr e =
 				27, [encode_meta_entry m;loop e]
 			| EIs (e,t) ->
 				28, [loop e;encode_ctype t]
+			| EApplyTypeParams (e, params) ->
+				29, [loop e; encode_array (List.map encode_tparam params) ]
 		in
 		encode_obj [
 			"pos", encode_pos p;
@@ -1061,6 +1063,8 @@ and decode_expr v =
 			EMeta (decode_meta_entry m,loop e)
 		| 28, [e;t] ->
 			EIs (loop e,decode_ctype t)
+		| 29, [e;params] ->
+			EApplyTypeParams (loop e, List.map decode_tparam (decode_array params))
 		| _ ->
 			raise Invalid_expr
 	in
