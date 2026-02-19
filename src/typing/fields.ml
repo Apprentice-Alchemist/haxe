@@ -105,12 +105,12 @@ let check_no_closure_meta ctx cf fa mode p =
 	| _ ->
 		()
 
-let field_access ctx mode f fh e pfield =
+let field_access ctx ?(tl = None) mode f fh e pfield =
 	let pfull = punion e.epos pfield in
 	let is_set = match mode with MSet _ -> true | _ -> false in
 	check_no_closure_meta ctx f fh mode pfield;
 	let bypass_accessor () = if ctx.e.bypass_accessor > 0 then (ctx.e.bypass_accessor <- ctx.e.bypass_accessor - 1; true) else false in
-	let make_access inline = FieldAccess.create e f fh (inline && ctx.allow_inline) pfull ~field_pos:pfield in
+	let make_access inline = FieldAccess.create e f fh (inline && ctx.allow_inline) pfull ~field_pos:pfield ~params:tl in
 	match f.cf_kind with
 	| Method m ->
 		let normal () = AKField(make_access false) in
@@ -167,13 +167,14 @@ let field_access ctx mode f fh e pfield =
 			default()
 		| FHAnon ->
 			default()
-		| FHAbstract(a,tl,c) ->
+		| FHAbstract(a,fh_tl,c) ->
 			check_no_expr a;
 			maybe_check_visibility c true;
-			let sea = make_abstract_static_extension_access a tl c f e false pfull in
+			let sea = make_abstract_static_extension_access a fh_tl c f e false ?params:tl pfull in
 			AKUsingField sea
 		end;
 	| Var v ->
+		if tl <> None then raise_typing_error "Cannot apply type parameters" pfull;
 		let is_prop_access access =
 			match access with
 				| AccCall | AccPrivateCall -> ctx.e.bypass_accessor = 0
@@ -296,10 +297,10 @@ open TypeFieldConfig
 
 (* Resolves field [i] on typed expression [e] using the given [mode]. *)
 (* Note: if mode = MCall, with_type (if known) refers to the return type *)
-let type_field cfg ctx e i p mode (with_type : WithType.t) =
+let type_field cfg ctx e i p mode ?(tl = None) (with_type : WithType.t) =
 	let pfield = if e.epos = p then p else patch_string_pos p i in
 	let is_set = match mode with MSet _ -> true | _ -> false in
-	let field_access e f fmode = field_access ctx mode f fmode e pfield in
+	let field_access e f fmode = field_access ctx mode f fmode e pfield ~tl in
 	let class_field_with_access e c tl =
 		let c2, t, f = class_field ctx c tl i p in
 		let fmode = match c2 with None -> FHAnon | Some (c,tl) -> FHInstance (c,tl) in
@@ -475,7 +476,15 @@ let type_field cfg ctx e i p mode (with_type : WithType.t) =
 						check cfl
 					in
 					try
-						let monos = Monomorph.spawn_constrained_monos (fun t -> t) cf.cf_params in
+						let monos = match tl with 
+							| Some tl ->
+								Typeload.load_params ctx {
+									build_host = TPBHMethod (FHStatic c, cf);
+									build_kind = None;
+									build_extern = false;
+									build_params = cf.cf_params
+								} tl p
+							| None -> Monomorph.spawn_constrained_monos (fun t -> t) cf.cf_params in
 						let cft = follow (apply_params cf.cf_params monos cf.cf_type) in
 						match follow_with_coro cft with
 						| NotCoro (TFun(t0 :: _,ret))
@@ -490,7 +499,7 @@ let type_field cfg ctx e i p mode (with_type : WithType.t) =
 								let e = unify_static_extension ctx e t0 p in
 								ImportHandling.mark_import_position ctx pc;
 								ctx.e.monomorphs <- current_monos;
-								AKUsingField (make_static_extension_access c cf e false p)
+								AKUsingField (make_static_extension_access c cf e false ?params:tl p)
 							end
 						| _ ->
 							check()

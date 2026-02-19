@@ -22,13 +22,14 @@ type 'a accessor_resolution =
 	(* Accessor resolution was attempted on a non-property. *)
 	| AccessorInvalid
 
-let create e cf fh inline ?field_pos p = {
+let create e cf fh inline ?field_pos ?(params = None) p = {
 	fa_on     = e;
 	fa_field  = cf;
 	fa_host   = fh;
 	fa_inline = inline;
 	fa_pos    = p;
 	fa_field_pos = field_pos;
+	fa_params = params
 }
 
 (* Creates the `tfield_access` corresponding to this field access, using the provided field. *)
@@ -181,16 +182,16 @@ let get_constructor_access c tl p =
 			| _ -> TClassDecl c
 		)) p)
 
-let make_static_extension_access c cf e_this inline p =
+let make_static_extension_access c cf e_this inline ?params p =
 	let e_static = Texpr.Builder.make_static_this c p in
 	{
 		se_this = e_this;
-		se_access = create e_static cf (FHStatic c) inline p
+		se_access = create e_static cf (FHStatic c) inline ~params p
 	}
 
-let make_abstract_static_extension_access a tl c cf e_this inline p =
+let make_abstract_static_extension_access a tl c cf e_this inline ?params p =
 	let e_static = Texpr.Builder.make_static_this c p in
 	{
 		se_this = e_this;
-		se_access = create e_static cf (FHAbstract(a,tl,c)) inline p
+		se_access = create e_static cf (FHAbstract(a,tl,c)) inline ~params p
 	}
