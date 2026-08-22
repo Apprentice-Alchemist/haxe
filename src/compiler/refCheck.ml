@@ -102,10 +102,10 @@ let check com =
 		begin match e.eexpr with
 		| TTypeExpr mt -> check_module_type mt e.epos
 		| TNew(c,_,_) -> check_module_type (TClassDecl c) e.epos
-		| TField(_,(FInstance(c,_,cf) | FStatic(c,cf) | FClosure(Some(c,_),cf))) ->
+		| TField(_,(FInstance(c,_,cf,_) | FStatic(c,cf,_) | FClosure(Some(c,_),cf,_))) ->
 			check_module_type (TClassDecl c) e.epos;
 			check_class_field c cf e.epos
-		| TField({etype = TType({t_params = []} as td,_)},FAnon cf) ->
+		| TField({etype = TType({t_params = []} as td,_)},FAnon (cf, _)) ->
 			(* a field of the structure a typedef declares *)
 			let rec declared t = match t with
 				| TMono { tm_type = Some t } -> declared t
