@@ -1,0 +1,10 @@
+(library
+	(name haxe_ssl_openssl)
+	(implements haxe_ssl)
+ (libraries unix)
+ (foreign_stubs
+		(language c)
+		(names ssl digest key certificate))
+		(c_library_flags -lssl -lcrypto)
+	(private_modules ssl)
+)

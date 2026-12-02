@@ -2,7 +2,7 @@ package unit.teststd;
 
 class TestSsl extends unit.Test {
 public function test() {
-#if (cpp || (neko && !macro && !interp))
+#if (cpp || neko || interp)
 // Digest
 var bin = haxe.io.Bytes.ofString("Hello World!");
 var bin2 = haxe.io.Bytes.ofString("Hello World?");
