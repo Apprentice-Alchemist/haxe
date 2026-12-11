@@ -78,17 +78,39 @@ module Config = struct
 
     let set_ca_chain conf crt =
         match crt with 
-            | Certificate.Default -> ()
+            | Certificate.Default ->
+                Ssl.ctx_set_default_verifier conf
             | Certificate.Chain certs ->
                 let store = Ssl.create_cert_store () in
                 List.iter (fun cert -> Ssl.cert_store_add_cert store cert) !certs;
                 Ssl.ctx_set_cert_store conf store
+    
+    let set_cert_and_key conf cert key =
+        match cert with 
+            | Certificate.Default -> raise (Error "Cannot use default root cert chain as server certificate")
+            | Certificate.Chain certs ->
+                match !certs with
+                    cert :: chain ->
+                        Ssl.set_cert_and_key conf cert chain key
+                    | [] -> raise (Error "Server certificate chain should contain at least one certificate")
+
+    let set_sni_callback conf cb = Ssl.ctx_set_sni_callback conf (fun name ->
+            match cb name with
+                | Some (cert, key) ->
+                    (match cert with
+                        | Certificate.Default -> raise (Error "cannot use default ca chain as server certificate")
+                        | Certificate.Chain certs ->
+                            (match !certs with
+                                | cert :: chain -> Some(cert, chain, key)
+                            | [] -> raise (Error "Server certificate chain should contain at least one certificate")))
+                | None -> None
+        )
 end
 
 module Connection = struct
     type t = Ssl.ssl
 
-    let create conf = Ssl.create conf
+    let create conf is_server = Ssl.create conf is_server
 
     let set_bio conn v send recv =
         Ssl.set_bio conn v send recv
@@ -106,6 +128,8 @@ module Connection = struct
     let get_peer_certificate conn = Option.map (fun crt -> Certificate.Chain (ref [crt])) (Ssl.get_peer_certificate conn)
 
     let set_hostname conn name = Ssl.set_hostname conn name
+
+    let shutdown conn = Ssl.shutdown conn
 end
 ;;
 Callback.register_exception "haxe_ssl_openssl_error" (Error "");
