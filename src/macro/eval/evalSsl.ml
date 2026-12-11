@@ -54,7 +54,7 @@ let init_constructors add =
 		);
 	add key_eval_ssl_Ssl
 		(fun args ->
-			match args with [conf] -> encode_connection (Connection.create (as_config conf)) | _ -> Globals.die "" __LOC__
+			match args with [conf; is_server] -> encode_connection (Connection.create (as_config conf) (decode_bool is_server)) | _ -> Globals.die "" __LOC__
 		)
 
 let init_fields init_fields builtins =
@@ -181,6 +181,14 @@ let init_fields init_fields builtins =
 			Config.set_ca_chain conf ca;
 			vnull
 		);
+		"setCertAndKey", vifun2 (fun vthis cert key ->
+			let conf = as_config vthis in
+			let cert = as_cert cert in
+			let key = as_key key in
+			Config.set_cert_and_key conf cert key;
+			vnull
+		);
+		"setSniCallback", vifun1 (fun vthis cb -> vnull);
 	];
 	init_fields builtins (["eval"; "ssl"], "Ssl") [] [
 		"handshake", vifun0 (fun vthis  ->
@@ -224,4 +232,5 @@ let init_fields init_fields builtins =
 			let len = decode_int len in
 			vint (try Connection.write conn buf pos len with Haxe_ssl.Error s -> raise_ssl s)
 		);
+		"shutdown", vifun0(fun vthis -> (try Connection.shutdown (as_connection vthis) with Haxe_ssl.Error s -> raise_ssl s); vnull)
 	]

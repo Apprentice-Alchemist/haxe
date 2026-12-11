@@ -117,12 +117,14 @@ module Config = struct
 
     let set_ca_chain conf crt =
         mbedtls_ssl_conf_ca_chain conf crt
+
+    let set_cert_and_key conf crt key = ()
 end
 
 module Connection = struct
     type t = mbedtls_ssl_context
 
-    let create conf =
+    let create conf is_server =
         let ctx = mbedtls_ssl_init () in
         handle_error(mbedtls_ssl_setup ctx conf);
         ctx
@@ -147,6 +149,8 @@ module Connection = struct
 
     let set_hostname conn name =
         handle_error (mbedtls_ssl_set_hostname conn name)
+
+    let shutdown conn = ()
 end
 ;;
 Callback.register_exception "haxe_ssl_openssl_error" (Error "");

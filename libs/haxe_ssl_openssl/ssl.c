@@ -32,7 +32,9 @@ CAMLnoret void raise_error_with_code(int err) {
     ERR_error_string_n(err, buf, sizeof(buf));
     caml_raise_with_string(*caml_named_value("haxe_ssl_openssl_error"), buf);
   } else {
-    caml_failwith("SSL: called raise_error but there is no error in the queue");
+    caml_raise_with_string(*caml_named_value(
+        "haxe_ssl_openssl_error"), "SSL: called raise_error but there is no "
+                                  "error in the queue");
   }
 }
 
@@ -321,10 +323,7 @@ CAMLprim value ml_ssl_ctx_create(value is_server) {
 
     CAMLlocal1(obj);
     obj = caml_alloc_custom(&ssl_ctx_ops, sizeof(SSL *), 0, 1);
-    if (Bool_val(is_server)) {
-      caml_failwith("ssl server not supported (yet)");
-    }
-    SSL_CTX *ctx = SSL_CTX_new(TLS_client_method());
+    SSL_CTX *ctx = SSL_CTX_new(Bool_val(is_server) ? TLS_server_method() : TLS_client_method());
     if (!ctx) {
       ml_ssl_raise_error_string("failed to create SSL_CTX");
     }
@@ -365,6 +364,36 @@ CAMLprim value ml_ssl_ctx_set_cert_store(value ctx, value store) {
   CAMLreturn(Val_unit);
 }
 
+#define Cert_val(v) *((X509 **)Data_custom_val(v))
+#define Key_val(v) *((EVP_PKEY **)Data_custom_val(v))
+
+CAMLprim value ml_ssl_ctx_set_cert_and_key(value vctx, value vcert, value vchain, value vkey) {
+  CAMLparam4(vctx, vcert, vchain, vkey);
+  CAMLlocal1(tmp);
+
+  SSL_CTX *ctx = Ssl_ctx_val(vctx);
+  X509 *cert = Cert_val(vcert);
+  EVP_PKEY *pkey = Key_val(vkey);
+  SSL_CTX_use_certificate(ctx, cert);
+  SSL_CTX_use_PrivateKey(ctx, pkey);
+  
+  tmp = vchain;
+
+  while (tmp != Val_emptylist) {
+    X509 *cert = Cert_val(Field(tmp, 0));
+    SSL_CTX_add1_chain_cert(ctx, cert);
+    tmp = Field(tmp, 1);
+  }
+
+  CAMLreturn(Val_unit);
+}
+
+CAMLprim value ml_ssl_ctx_set_sni_callback(value vctx, value cb) {
+  CAMLparam2(vctx, cb);
+
+  CAMLreturn(Val_unit);
+}
+
 #define Ssl_val(v) *((SSL **)Data_custom_val(v))
 
 static void ml_ssl_finalize(value v) {
@@ -388,8 +417,8 @@ static struct custom_operations ssl_ops = {
 };
 
 
-CAMLprim value ml_ssl_create(value config) {
-    CAMLparam1(config);
+CAMLprim value ml_ssl_create(value config, value is_server) {
+    CAMLparam2(config, is_server);
     CAMLlocal1(obj);
     obj = caml_alloc_custom(&ssl_ops, sizeof(SSL *), 0,
                             1);
@@ -397,8 +426,12 @@ CAMLprim value ml_ssl_create(value config) {
     if (!ssl) {
       ml_ssl_raise_error_string("failed to create SSL object");
     }
-    // TODO: change this when adding server support
-    SSL_set_connect_state(ssl);
+
+    if (Bool_val(is_server)) {
+      SSL_set_accept_state(ssl);
+    } else {
+      SSL_set_connect_state(ssl);
+    }
     Ssl_val(obj) = ssl;
     CAMLreturn(obj);
 }
@@ -505,6 +538,9 @@ CAMLprim value ml_ssl_handshake(value conn) {
   if (err == SSL_ERROR_WANT_READ || err == SSL_ERROR_WANT_WRITE) {
     CAMLreturn(Val_false);
   }
+  if (err == SSL_ERROR_SSL) {
+    ERR_print_errors_fp(stderr);
+  }
 
   raise_error_with_code(err);
 }
@@ -553,4 +589,12 @@ CAMLprim value ml_ssl_get_peer_certificate(value conn) {
   }
 
   CAMLreturn(caml_alloc_some(ml_cert_to_value(peer_cert)));
+}
+
+CAMLprim value ml_ssl_shutdown(value conn) {
+  CAMLparam1(conn);
+
+  SSL_shutdown(Ssl_val(conn));
+
+  CAMLreturn(Val_unit);
 }

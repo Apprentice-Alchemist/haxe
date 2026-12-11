@@ -62,12 +62,14 @@ module Config : sig
   val create : bool -> t
   val set_verify_mode : t -> verify_mode -> unit
   val set_ca_chain : t -> Certificate.t -> unit
+  val set_cert_and_key : t -> Certificate.t -> Key.t -> unit
+  (* val set_sni_callback : t -> (string -> (Certificate.t * Key.t) option) -> unit *)
 end
 
 module Connection : sig
   type t
 
-  val create : Config.t -> t
+  val create : Config.t -> bool -> t
 
   val set_bio : t -> 'a -> ('a -> bytes -> int) -> ('a -> bytes -> int) -> unit
   val supports_set_socket : bool
@@ -80,4 +82,6 @@ module Connection : sig
   val write : t -> bytes -> int -> int -> int
 
   val get_peer_certificate : t -> Certificate.t option
+
+  val shutdown : t -> unit
 end

@@ -93,6 +93,11 @@ class Socket extends sys.net.Socket {
 	private var caCert:Null<Certificate>;
 	private var hostname:String;
 
+	private var ownCert:Null<Certificate>;
+	private var ownKey:Null<Key>;
+
+	private var altSNIContexts:Null<Array<{match:String->Bool, key:Key, cert:Certificate}>>;
+
 	private var handshakeDone:Bool;
 	private var isBlocking:Bool = true;
 
@@ -109,7 +114,7 @@ class Socket extends sys.net.Socket {
 
 	public override function connect(host:sys.net.Host, port:Int):Void {
 		conf = buildConfig(false);
-		ssl = new eval.ssl.Ssl(conf);
+		ssl = new eval.ssl.Ssl(conf, false);
 		ssl.setSocket(socket);
 		handshakeDone = false;
 		if (hostname == null)
@@ -145,6 +150,7 @@ class Socket extends sys.net.Socket {
 	}
 
 	public override function close():Void {
+		if (ssl != null) ssl.shutdown();
 		super.close();
 		var input:SocketInput = cast input;
 		var output:SocketOutput = cast output;
@@ -161,7 +167,7 @@ class Socket extends sys.net.Socket {
 
 	public override function accept():Socket {
 		var c = socket.accept();
-		var cssl = new eval.ssl.Ssl(conf);
+		var cssl = new eval.ssl.Ssl(conf, true);
 		cssl.setSocket(c);
 
 		var s = Type.createEmptyInstance(sys.ssl.Socket);
@@ -175,7 +181,9 @@ class Socket extends sys.net.Socket {
 	}
 
 	public function addSNICertificate(cbServernameMatch:String->Bool, cert:Certificate, key:Key):Void {
-		throw new haxe.exceptions.NotImplementedException();
+		if (altSNIContexts == null)
+			altSNIContexts = [];
+		altSNIContexts.push({match: cbServernameMatch, cert: cert, key: key});
 	}
 
 	public function peerCertificate():Certificate {
@@ -183,7 +191,8 @@ class Socket extends sys.net.Socket {
 	}
 
 	public function setCertificate(cert:Certificate, key:Key):Void {
-		throw new haxe.exceptions.NotImplementedException();
+		ownCert = cert;
+		ownKey = key;
 	}
 
 	private function buildConfig(server:Bool):eval.ssl.Config {
@@ -192,6 +201,23 @@ class Socket extends sys.net.Socket {
 		if (caCert != null) {
 			conf.setCa(caCert);
 		}
+
+		if (altSNIContexts != null) {
+			conf.setSniCallback((servername) -> {
+				for (c in altSNIContexts) {
+					if (c.match(servername))
+						return {cert: c.cert, key: c.key};
+				}
+				if (ownKey != null && ownCert != null)
+					return {cert: ownCert, key: ownKey};
+				return null;
+			});
+		}
+
+		if (ownCert != null) {
+			conf.setCertAndKey(ownCert, ownKey);
+		}
+
 		return conf;
 	}
 }
