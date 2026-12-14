@@ -70,38 +70,43 @@ class UtilityProcess {
 		null;
 #end
 
-	public static function runUtility(args:Array<String>, ?stdin:String):{
-		exitCode:Int,
-		stdout:String,
-		stderr:String
-	} {
+	public static function spawnUtility(args: Array<String>): sys.io.Process {
 		var execFull = Path.join([BIN_PATH, BIN_NAME]);
 		var proc =
-		#if (macro || interp)
-		new Process("haxe", ["--hxb-lib", execFull, "--run", Path.withoutExtension(BIN_NAME)].concat(args));
-		#elseif cppia
-		new Process("haxelib", ["run", "hxcpp", execFull].concat(args).concat(Sys.getEnv("CPPIA_IS_JIT") == null ? [] : ["-jit"]));
-		#elseif cpp
-		new Process(execFull, args);
-		#elseif java
-		new Process(Path.join([java.lang.System.getProperty("java.home"), "bin", "java"]), ["-jar", execFull].concat(args));
-		#elseif python
-		new Process(python.lib.Sys.executable, [execFull].concat(args));
-		#elseif neko
-		new Process("neko", [execFull].concat(args));
-		#elseif hl
+			#if (macro || interp)
+			new Process("haxe", ["--hxb-lib", execFull, "--run", Path.withoutExtension(BIN_NAME)].concat(args));
+			#elseif cppia
+			new Process("haxelib", ["run", "hxcpp", execFull].concat(args).concat(Sys.getEnv("CPPIA_IS_JIT") == null ? [] : ["-jit"]));
+			#elseif cpp
+			new Process(execFull, args);
+			#elseif java
+			new Process(Path.join([java.lang.System.getProperty("java.home"), "bin", "java"]), ["-jar", execFull].concat(args));
+			#elseif python
+			new Process(python.lib.Sys.executable, [execFull].concat(args));
+			#elseif neko
+			new Process("neko", [execFull].concat(args));
+			#elseif hl
 			#if hlc
 			new Process(execFull, args);
 			#else
 			new Process("hl", [execFull].concat(args));
 			#end
-		#elseif php
-		new Process(php.Global.defined('PHP_BINARY') ? php.Const.PHP_BINARY : 'php', [execFull].concat(args));
-		#elseif lua
-		new Process("lua", [execFull].concat(args));
-		#else
-		null;
-		#end
+			#elseif php
+			new Process(php.Global.defined('PHP_BINARY') ? php.Const.PHP_BINARY : 'php', [execFull].concat(args));
+			#elseif lua
+			new Process("lua", [execFull].concat(args));
+			#else
+			null;
+			#end
+		return proc;
+	}
+
+	public static function runUtility(args:Array<String>, ?stdin:String):{
+		exitCode:Int,
+		stdout:String,
+		stderr:String
+	} {
+		var proc = spawnUtility(args);
 		if (stdin != null) {
 			proc.stdin.writeString(stdin);
 			proc.stdin.flush();
@@ -188,6 +193,30 @@ class UtilityProcess {
 			case ["stdout.writeString", d, mode]:
 				var stream = Sys.stdout(); stream.writeString(sequenceIndex(d, mode)); stream.flush();
 			case ["programPath"]: Sys.println(Sys.programPath());
+			#if (interp || neko || hl || cpp)
+			case ["sslClient", host, port]:
+				try {
+					var ca = sys.ssl.Certificate.loadFile("data/ssl/ca.pem");
+
+					var sock = new sys.ssl.Socket();
+
+					sock.setCA(ca);
+					sock.setHostname(host);
+					sock.verifyCert = true;
+
+					sock.connect(new sys.net.Host("127.0.0.1"), Std.parseInt(port));
+
+					if (sock.peerCertificate() == null) {
+						throw "no peer certificate";
+					}
+
+					sock.write("Hello World!");
+					sock.close();
+				} catch(e) {
+					trace(e);
+					Sys.exit(1);
+				}
+			#end
 			case _: // no-op
 		}
 	}
