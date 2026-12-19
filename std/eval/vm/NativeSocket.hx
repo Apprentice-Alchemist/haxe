@@ -36,7 +36,8 @@ extern class NativeSocket {
 	function receive(buf:haxe.io.Bytes, pos:Int, len:Int):Int;
 	function receiveChar():Int;
 	function send(buf:haxe.io.Bytes, pos:Int, len:Int):Int;
-	function sendChar(char:Int):Void;
+	function sendChar(char:Int):Int;
+	function setBlocking(b: Bool): Void;
 	function setFastSend(b:Bool):Void;
 	function setTimeout(timeout:Float):Void;
 	function shutdown(read:Bool, write:Bool):Void;
