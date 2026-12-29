@@ -108,6 +108,7 @@ function main() {
 		new TestCoroutines(),
 		#end
 		new TestRedefinition(),
+		new TestCallTypeParameters(),
 		// new TestUnspecified(),
 	];
 

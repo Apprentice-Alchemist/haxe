@@ -23,6 +23,7 @@ class TestMacro extends Test {
 		parseAndPrint("a()");
 		parseAndPrint("a(b)");
 		parseAndPrint("a(b, c)");
+		parseAndPrint("a.b.<Int, Array<String>>(c)");
 		parseAndPrint("new A()");
 		parseAndPrint("new A(a)");
 		parseAndPrint("new A(a, b)");
